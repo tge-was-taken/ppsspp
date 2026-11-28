@@ -727,6 +727,7 @@
     <ClCompile Include="MIPS\InterpreterVFPU.cpp" />
     <ClCompile Include="MIPS\MIPSTables.cpp" />
     <ClCompile Include="MIPS\MIPSVFPUUtils.cpp" />
+    <ClCompile Include="MIPS\MIPSFuncTrace.cpp" />
     <ClCompile Include="MIPS\MIPSTracer.cpp" />
     <ClCompile Include="MIPS\MeCore.cpp" />
     <ClCompile Include="PSPLoaders.cpp" />
@@ -1062,6 +1063,7 @@
     <ClInclude Include="MIPS\InterpreterVFPU.h" />
     <ClInclude Include="MIPS\MIPSTables.h" />
     <ClInclude Include="MIPS\MIPSVFPUUtils.h" />
+    <ClInclude Include="MIPS\MIPSFuncTrace.h" />
     <ClInclude Include="MIPS\MIPSTracer.h" />
     <ClInclude Include="MIPS\MeCore.h" />
     <ClInclude Include="Opcode.h" />

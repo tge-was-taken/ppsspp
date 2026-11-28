@@ -650,6 +650,8 @@ add_library(Core STATIC
 	MIPS/MIPSTables.h
 	MIPS/MIPSVFPUUtils.cpp
 	MIPS/MIPSVFPUUtils.h
+	MIPS/MIPSFuncTrace.cpp
+	MIPS/MIPSFuncTrace.h
 	MIPS/MIPSTracer.cpp
 	MIPS/MIPSTracer.h
 	MIPS/MeCore.cpp

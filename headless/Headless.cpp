@@ -85,6 +85,7 @@
 #include "GPU/Common/FramebufferManagerCommon.h"
 #include "Common/Log.h"
 #include "Common/Log/LogManager.h"
+#include "Core/MIPS/MIPSFuncTrace.h"
 
 #include "Compare.h"
 #if defined(_WIN32)
@@ -1512,6 +1513,15 @@ int main(int argc, const char* argv[]) {
 	if (cmdLineOptions.cpuCore.has_value()) {
 		cpuCore = cmdLineOptions.cpuCore.value();
 	}
+	if (cmdLineOptions.traceFuncs.has_value()) {
+		// Only the interpreter run loops check for traced functions.
+		cpuCore = CPUCore::INTERPRETER;
+		const Path logPath(cmdLineOptions.traceLog.value_or(""));
+		if (!FuncTrace_Init(Path(cmdLineOptions.traceFuncs.value()), logPath, cmdLineOptions.traceLogMax.value_or(1000000))) {
+			fprintf(stderr, "Can't load --trace-funcs %s\n", cmdLineOptions.traceFuncs.value().c_str());
+			return 1;
+		}
+	}
 
 	GPUCore gpuCore = GPUCORE_SOFTWARE;
 	// Translate backend to core. We probably should consider merging these enums.
@@ -1890,6 +1900,12 @@ int main(int argc, const char* argv[]) {
 		// Whatever the run itself reported, the state we were told to load never got applied.
 		retval = 1;
 	}
+
+	if (cmdLineOptions.traceOut.has_value() && !FuncTrace_Write(Path(cmdLineOptions.traceOut.value()))) {
+		fprintf(stderr, "Can't write --trace-out %s\n", cmdLineOptions.traceOut.value().c_str());
+		retval = 1;
+	}
+	FuncTrace_Shutdown();
 
 	ShutdownInstanceSync();
 	graphicsContext->ShutdownAPI();
