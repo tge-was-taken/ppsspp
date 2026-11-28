@@ -639,6 +639,7 @@ struct AutoTestOptions {
 	std::vector<Press> presses;
 	std::vector<std::pair<double, Path>> screenshotsAt;
 	std::vector<std::pair<double, Path>> dumpsAt;
+	std::vector<std::pair<double, Path>> statesAt;
 };
 
 // Ends a frame of the draw context the way the app does, presenting it. Unpresented frames never
@@ -759,6 +760,7 @@ static bool RunAutoTest(GraphicsContext *graphicsContext, CoreParameter &corePar
 	int statsLastPageFlips = 0;
 	std::vector<std::pair<double, Path>> screenshotsAt = opt.screenshotsAt;
 	std::vector<std::pair<double, Path>> dumpsAt = opt.dumpsAt;
+	std::vector<std::pair<double, Path>> statesAt = opt.statesAt;
 	// Hold the game until a --state has been applied. Otherwise it keeps booting while the state is
 	// read, which on a slow host can reach a different point (even a crash) before the state lands.
 	while (g_stateLoadPending && time_now_d() < wallDeadline) {
@@ -849,6 +851,16 @@ static bool RunAutoTest(GraphicsContext *graphicsContext, CoreParameter &corePar
 			SaveState::Save(Path(filename), -1, [](SaveState::Status status, std::string_view message, std::string_view) {
 				fprintf(stderr, "%.*s\n", (int)message.size(), message.data());
 			});
+		}
+
+		for (auto &state : statesAt) {
+			if (!state.second.empty() && emulatedElapsed >= state.first && !g_stateLoadPending) {
+				SaveState::Save(state.second, -1, [](SaveState::Status status, std::string_view message, std::string_view) {
+					fprintf(stderr, "%.*s\n", (int)message.size(), message.data());
+				});
+				state.second.clear();
+				break;
+			}
 		}
 
 		// Overlapping presses don't release each other's buttons.
@@ -1259,6 +1271,20 @@ int main(int argc, const char* argv[]) {
 			const size_t colon = item.find(':');
 			if (colon != std::string::npos) {
 				testOptions.screenshotsAt.emplace_back(atof(item.substr(0, colon).c_str()), Path(item.substr(colon + 1)));
+			}
+		}
+	}
+	if (cmdLineOptions.saveStateAt.has_value()) {
+		if (cmdLineOptions.stateToSave.has_value()) {
+			fprintf(stderr, "--save-state and --save-state-at can't be used together\n");
+			return 1;
+		}
+		std::vector<std::string> items;
+		SplitString(cmdLineOptions.saveStateAt.value(), ',', items);
+		for (const std::string &item : items) {
+			const size_t colon = item.find(':');
+			if (colon != std::string::npos) {
+				testOptions.statesAt.emplace_back(atof(item.substr(0, colon).c_str()), Path(item.substr(colon + 1)));
 			}
 		}
 	}

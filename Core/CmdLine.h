@@ -242,6 +242,7 @@ struct CommandLineOptions {
 	std::optional<int> traceLogMax;
 	std::optional<std::string> pressScript;
 	std::optional<std::string> screenshotAt;
+	std::optional<std::string> saveStateAt;
 	std::optional<std::string> recordDumpAt;
 	std::optional<int> replayEnd;
 	// Headless: apply the game's compatibility settings when replaying a GE frame dump.
