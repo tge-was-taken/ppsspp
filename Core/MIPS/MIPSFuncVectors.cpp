@@ -40,11 +40,13 @@ bool g_funcVecCapturing = false;
 static const u32 MAX_DEPTH = 32;
 static const u64 MAX_CALL_INSTRUCTIONS = 50000000;
 static const u32 TRAP_ADDR = 0x08000000;
-static const char *const REG_IN_NAMES[9] = { "a0", "a1", "a2", "a3", "t0", "t1", "t2", "t3", "sp" };
-static const int REG_IN_INDEX[9] = { 4, 5, 6, 7, 8, 9, 10, 11, MIPS_REG_SP };
+static const char *const REG_IN_NAMES[VEC_REGS_IN] = { "a0", "a1", "a2", "a3", "t0", "t1", "t2", "t3", "sp", "k0" };
+static const int REG_IN_INDEX[VEC_REGS_IN] = { 4, 5, 6, 7, 8, 9, 10, 11, MIPS_REG_SP, MIPS_REG_K0 };
 // The PSP EABI passes floats in f12-f19.
 static const char *const FREG_IN_NAMES[8] = { "f12", "f13", "f14", "f15", "f16", "f17", "f18", "f19" };
 static const int SAVED_REGS[10] = { 16, 17, 18, 19, 20, 21, 22, 23, MIPS_REG_GP, MIPS_REG_FP };
+static const char *const SAVED_NAMES[22] = { "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "gp", "fp",
+	"f20", "f21", "f22", "f23", "f24", "f25", "f26", "f27", "f28", "f29", "f30", "f31" };
 
 static bool LoadFuncList(const Path &funcList, std::vector<VecFunc> *funcs) {
 	FILE *f = File::OpenCFile(funcList, "r");
@@ -131,13 +133,19 @@ static void PushCapture(FuncVectors *fv, const MIPSState *mips, s32 func, u32 pc
 	c.stackLo = stackLo;
 	c.startCount = fv->cur->icount;
 	c.lastPage = nullptr;
-	for (int i = 0; i < 9; i++)
+	c.threadSwitches = 0;
+	for (int i = 0; i < VEC_REGS_IN; i++)
 		c.regsIn[i] = mips->r[REG_IN_INDEX[i]];
 	for (int i = 0; i < 8; i++)
 		c.fregsIn[i] = mips->fi[12 + i];
 	c.retIn[0] = mips->r[MIPS_REG_V0];
 	c.retIn[1] = mips->r[MIPS_REG_V1];
 	c.retIn[2] = mips->fi[0];
+	for (int i = 0; i < 10; i++)
+		c.savedIn[i] = mips->r[SAVED_REGS[i]];
+	for (int i = 0; i < 12; i++)
+		c.savedIn[10 + i] = mips->fi[20 + i];
+	memcpy(c.vfpuIn, mips->vi, sizeof(c.vfpuIn));
 	g_funcVecCapturing = true;
 }
 
@@ -178,6 +186,9 @@ static void CollectRanges(const VecCapture &c, u8 flag, bool before, std::vector
 			if ((page->flags[i] & flag) == 0)
 				continue;
 			const u32 addr = (pageIndex << 12) | i;
+			// Locals aren't outputs, but stack bytes read before being written (padding, say) are inputs.
+			if (flag == VecPage::WRITTEN && addr >= c.stackLo && addr < c.sp)
+				continue;
 			const u8 value = before ? page->first[i] : Memory::ReadUnchecked_U8(addr);
 			if (ranges->empty() || ranges->back().addr + (u32)ranges->back().data.size() != addr)
 				ranges->push_back(VecRange{ addr, {} });
@@ -226,12 +237,19 @@ static void WriteVector(FuncVectors *fv, const VecCapture &c, const VecResult &r
 	FILE *f = fv->out;
 	const VecFunc &func = fv->funcs[c.func];
 	fprintf(f, "{\"func\":\"%s\",\"entry_pc\":\"%08x\",\"call_id\":%llu,\"regs_in\":{", func.name.c_str(), c.entryPC, c.callId);
-	for (int i = 0; i < 9; i++)
+	for (int i = 0; i < VEC_REGS_IN; i++)
 		fprintf(f, "%s\"%s\":\"%08x\"", i ? "," : "", REG_IN_NAMES[i], c.regsIn[i]);
 	fputs("},\"fregs_in\":{", f);
 	for (int i = 0; i < 8; i++)
 		fprintf(f, "%s\"%s\":\"%08x\"", i ? "," : "", FREG_IN_NAMES[i], c.fregsIn[i]);
-	fprintf(f, "},\"ret_in\":{\"v0\":\"%08x\",\"v1\":\"%08x\",\"f0\":\"%08x\"},\"stack_lo\":\"%08x\",\"reads\":", c.retIn[0], c.retIn[1], c.retIn[2], c.stackLo);
+	fprintf(f, "},\"ret_in\":{\"v0\":\"%08x\",\"v1\":\"%08x\",\"f0\":\"%08x\"},\"stack_lo\":\"%08x\",", c.retIn[0], c.retIn[1], c.retIn[2], c.stackLo);
+	fputs("\"saved_in\":{", f);
+	for (int i = 0; i < 22; i++)
+		fprintf(f, "%s\"%s\":\"%08x\"", i ? "," : "", SAVED_NAMES[i], c.savedIn[i]);
+	fputs("},\"vfpu_in\":\"", f);
+	for (int i = 0; i < 128; i++)
+		fprintf(f, "%08x", c.vfpuIn[i]);
+	fputs("\",\"reads\":", f);
 	WriteRanges(f, res.reads);
 	fprintf(f, ",\"regs_out\":{\"v0\":\"%08x\",\"v1\":\"%08x\"},\"fregs_out\":{\"f0\":\"%08x\"},\"writes\":", res.regsOut[0], res.regsOut[1], res.fregsOut[0]);
 	WriteRanges(f, res.writes);
@@ -246,7 +264,7 @@ static void WriteVector(FuncVectors *fv, const VecCapture &c, const VecResult &r
 		else
 			fputs("],\"ret\":null}", f);
 	}
-	fprintf(f, "],\"icount\":%llu}\n", res.icount);
+	fprintf(f, "],\"icount\":%llu,\"thread_switches\":%u}\n", res.icount, c.threadSwitches);
 }
 
 static void FinishCapture(FuncVectors *fv, const VecCapture &c, const MIPSState *mips) {
@@ -298,8 +316,6 @@ void FuncVectors_RecordRange(u32 addr, u32 size, bool write) {
 	for (VecCapture &c : fv->cur->captures) {
 		for (u32 i = 0; i < size; i++) {
 			const u32 a = addr + i;
-			if (a >= c.stackLo && a < c.sp)
-				continue;
 			VecPage *page = GetPage(c, a >> 12);
 			u8 &flags = page->flags[a & 4095];
 			if ((flags & VecPage::TOUCHED) == 0) {
@@ -398,6 +414,10 @@ void FuncVectors_RecordSyscallReturn(const MIPSState *mips) {
 
 void FuncVectors_SetThread(u32 thread) {
 	FuncVectors *fv = g_funcVectors;
+	if (thread != fv->thread && fv->cur) {
+		for (VecCapture &c : fv->cur->captures)
+			c.threadSwitches++;
+	}
 	fv->thread = thread;
 	fv->cur = &fv->threads[thread];
 	g_funcVecCapturing = !fv->cur->captures.empty();
@@ -407,9 +427,13 @@ struct ReplayVector {
 	std::string func;
 	u32 entryPC;
 	u64 callId;
-	u32 regsIn[9];
+	u32 regsIn[VEC_REGS_IN];
 	u32 fregsIn[8];
 	u32 retIn[3];
+	u32 savedIn[22];
+	bool hasSavedIn;
+	u32 vfpuIn[128];
+	bool hasVfpuIn;
 	u32 stackLo;
 	std::vector<VecRange> reads;
 	std::vector<VecRange> writes;
@@ -460,7 +484,7 @@ static bool ParseVector(const std::string &line, ReplayVector *v) {
 	v->entryPC = ParseHex(root.getStringOrNull("entry_pc"));
 	v->callId = (u64)root.getFloat("call_id", 0.0);
 	const json::JsonGet regsIn = root.getDict("regs_in");
-	for (int i = 0; i < 9; i++)
+	for (int i = 0; i < VEC_REGS_IN; i++)
 		v->regsIn[i] = ParseHex(regsIn.getStringOrNull(REG_IN_NAMES[i]));
 	const json::JsonGet fregsIn = root.getDict("fregs_in");
 	for (int i = 0; i < 8; i++)
@@ -470,6 +494,19 @@ static bool ParseVector(const std::string &line, ReplayVector *v) {
 	v->retIn[1] = ParseHex(retIn.getStringOrNull("v1"));
 	v->retIn[2] = ParseHex(retIn.getStringOrNull("f0"));
 	v->stackLo = ParseHex(root.getStringOrNull("stack_lo"));
+	v->hasSavedIn = root.hasChild("saved_in", JSON_OBJECT);
+	if (v->hasSavedIn) {
+		const json::JsonGet savedIn = root.getDict("saved_in");
+		for (int i = 0; i < 22; i++)
+			v->savedIn[i] = ParseHex(savedIn.getStringOrNull(SAVED_NAMES[i]));
+	}
+	const char *vfpuIn = root.getStringOrNull("vfpu_in");
+	v->hasVfpuIn = vfpuIn && strlen(vfpuIn) == 128 * 8;
+	for (int i = 0; v->hasVfpuIn && i < 128; i++) {
+		char word[9] = {};
+		memcpy(word, vfpuIn + i * 8, 8);
+		v->vfpuIn[i] = (u32)strtoul(word, nullptr, 16);
+	}
 	const json::JsonGet regsOut = root.getDict("regs_out");
 	v->regsOut[0] = ParseHex(regsOut.getStringOrNull("v0"));
 	v->regsOut[1] = ParseHex(regsOut.getStringOrNull("v1"));
@@ -648,13 +685,21 @@ bool FuncVectors_Replay(const Path &vectorsPath, const std::string &objectPath, 
 			if (Memory::IsValidRange(r.addr, (u32)r.data.size()))
 				memcpy(Memory::GetPointerWriteUnchecked(r.addr), r.data.data(), r.data.size());
 		}
-		for (int i = 0; i < 9; i++)
+		for (int i = 0; i < VEC_REGS_IN; i++)
 			mips->r[REG_IN_INDEX[i]] = v.regsIn[i];
 		for (int i = 0; i < 8; i++)
 			mips->fi[12 + i] = v.fregsIn[i];
 		mips->r[MIPS_REG_V0] = v.retIn[0];
 		mips->r[MIPS_REG_V1] = v.retIn[1];
 		mips->fi[0] = v.retIn[2];
+		if (v.hasSavedIn) {
+			for (int i = 0; i < 10; i++)
+				mips->r[SAVED_REGS[i]] = v.savedIn[i];
+			for (int i = 0; i < 12; i++)
+				mips->fi[20 + i] = v.savedIn[10 + i];
+		}
+		if (v.hasVfpuIn)
+			memcpy(mips->vi, v.vfpuIn, sizeof(v.vfpuIn));
 		mips->r[MIPS_REG_RA] = TRAP_ADDR;
 		const u32 target = objectPath.empty() ? v.entryPC : loadAddr;
 		mips->pc = target;

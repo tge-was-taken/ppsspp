@@ -1591,6 +1591,8 @@ int main(int argc, const char* argv[]) {
 
 	if (cmdLineOptions.vectorsFuncs.has_value()) {
 		cpuCore = CPUCore::INTERPRETER;
+		// Replaced functions (strlen, memcpy, ...) access memory without the interpreter hooks.
+		g_Config.bFuncReplacements = false;
 		if (!cmdLineOptions.vectorsOut.has_value()) {
 			fprintf(stderr, "--vectors-funcs needs --vectors-out\n");
 			return 1;
@@ -1603,6 +1605,7 @@ int main(int argc, const char* argv[]) {
 	}
 	if (cmdLineOptions.replayVectors.has_value()) {
 		cpuCore = CPUCore::INTERPRETER;
+		g_Config.bFuncReplacements = false;
 		testOptions.replayVectors = Path(cmdLineOptions.replayVectors.value());
 		if (cmdLineOptions.replayObject.has_value()) {
 			const std::string &arg = cmdLineOptions.replayObject.value();

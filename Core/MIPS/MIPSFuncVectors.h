@@ -51,6 +51,9 @@ struct VecPage {
 	u8 first[4096];
 };
 
+// a0-a3, t0-t3, sp, k0 (the thread-local pointer).
+static const int VEC_REGS_IN = 10;
+
 struct VecCapture {
 	s32 func;
 	u32 entryPC;
@@ -60,14 +63,19 @@ struct VecCapture {
 	u32 stackLo;
 	u64 startCount;
 	u64 callId;
-	u32 regsIn[9];
+	u32 regsIn[VEC_REGS_IN];
 	u32 fregsIn[8];
 	// v0, v1, f0 at entry: replay starts from them, so a function that leaves them alone still matches.
 	u32 retIn[3];
+	// s0-s7, gp, fp, f20-f31. Not arguments, but code can read their stale copies saved on the stack.
+	u32 savedIn[22];
+	u32 vfpuIn[128];
 	std::unordered_map<u32, std::unique_ptr<VecPage>> pages;
 	u32 lastPageIndex;
 	VecPage *lastPage;
 	std::vector<VecSyscall> syscalls;
+	// Times another thread ran during the call. Its writes can't be replayed.
+	u32 threadSwitches;
 };
 
 struct VecRange {
