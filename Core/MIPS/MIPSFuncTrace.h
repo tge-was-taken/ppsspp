@@ -38,6 +38,20 @@ struct FuncTraceStats {
 	u32 args[4][5];
 };
 
+// Session record, little endian. func == 0 marks a tag: from = tag id, its text is in the tag list.
+// count > 1 means that many identical entries in a row, at time_us of the first.
+#pragma pack(push, 1)
+struct FuncTraceRecord {
+	u64 time_us;
+	u32 func;
+	u32 from;
+	u32 ra;
+	u32 count;
+};
+#pragma pack(pop)
+
+struct FuncTraceSession;
+
 struct FuncTrace {
 	u32 baseAddr;
 	// One bit per instruction word from baseAddr, set at each function start.
@@ -48,12 +62,21 @@ struct FuncTrace {
 	FILE *log;
 	u64 logCount;
 	u64 logMax;
+	FuncTraceSession *session;
 };
 
 extern FuncTrace *g_funcTrace;
 
-// funcList has one function per line, address first (hex, optional 0x). logPath may be empty.
-bool FuncTrace_Init(const Path &funcList, const Path &logPath, u64 logMax);
+// funcList has one function per line, address first (hex, optional 0x). logPath and sessionDir may be empty.
+// A session writes every entry with its emulated time to sessionDir/trace-NN.bin.zst and reads tags appended
+// to sessionDir/tags.in ("wall_time<TAB>text" per line) into tags-NN.tsv.
+bool FuncTrace_Init(const Path &funcList, const Path &logPath, u64 logMax, const Path &sessionDir);
+// Called from the vblank handler: picks up new lines in tags.in.
+void FuncTrace_PollTags();
+// Starts and stops a trace from g_Config.sTraceFuncs/sTraceSession around a game run, if no trace is active.
+// Returns true if tracing is on, so the caller runs the interpreter.
+bool FuncTrace_StartFromConfig();
+void FuncTrace_StopFromConfig();
 void FuncTrace_RecordEntry(FuncTrace *trace, const MIPSState *mips, u32 pc);
 bool FuncTrace_Write(const Path &outPath);
 void FuncTrace_Shutdown();

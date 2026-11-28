@@ -240,6 +240,8 @@ struct CommandLineOptions {
 	std::optional<std::string> traceOut;
 	std::optional<std::string> traceLog;
 	std::optional<int> traceLogMax;
+	// Write each traced entry with its emulated time, and tags from DIR/tags.in, to DIR.
+	std::optional<std::string> traceSession;
 	// Headless: record per-call input and output state of the functions in vectorsFuncs (forces the interpreter).
 	std::optional<std::string> vectorsFuncs;
 	std::optional<std::string> vectorsOut;

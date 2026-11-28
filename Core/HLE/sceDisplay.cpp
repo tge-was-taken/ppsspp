@@ -64,6 +64,7 @@
 #include "GPU/Common/FramebufferManagerCommon.h"
 #include "GPU/Common/PostShader.h"
 #include "GPU/Debugger/Record.h"
+#include "Core/MIPS/MIPSFuncTrace.h"
 
 #if PPSSPP_PLATFORM(SWITCH)
 #include <switch.h>
@@ -750,6 +751,7 @@ void hleEnterVblank(u64 userdata, int cyclesLate) {
 	int vbCount = userdata;
 
 	UpdateLagSyncMode();
+	FuncTrace_PollTags();
 
 	VERBOSE_LOG(Log::sceDisplay, "Enter VBlank %i", vbCount);
 

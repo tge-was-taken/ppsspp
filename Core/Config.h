@@ -200,6 +200,9 @@ public:
 	std::string sJitProfileFile;
 	// After this many flips, time recompiling the whole JIT cache (--jit-bench). Not saved.
 	int iJitBenchFlip = 0;
+	// Function entry trace around each game run (--trace-funcs, --trace-session), forces the interpreter. Not saved.
+	std::string sTraceFuncs;
+	std::string sTraceSession;
 
 	// General
 	bool bScreenshotsAsPNG;

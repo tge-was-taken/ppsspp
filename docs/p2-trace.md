@@ -1,12 +1,16 @@
 # Headless instrumentation for Persona 2 decompilation
 
-This branch adds options to PPSSPPHeadless for runtime analysis of a PSP game. All of them are headless only and leave the normal emulator unchanged. Build with `ninja PPSSPPHeadless` as usual.
+This branch adds options to PPSSPPHeadless for runtime analysis of a PSP game. All of them are headless only and leave the normal emulator unchanged, except `--trace-funcs` and `--trace-session`, which PPSSPPSDL also takes. Build with `ninja PPSSPPHeadless` as usual.
 
 ## Function entry tracing
 
 - `--trace-funcs=FILE`: list of function start addresses ("0xADDR name" per line). Forces the interpreter, which is about 4x slower than the JIT. Tracing itself adds about 7%.
 - `--trace-out=FILE`: after the run, writes per function call counts, up to 4 distinct caller addresses and the argument registers (a0-a3, ra) of the first 4 entries.
 - `--trace-log=FILE`, `--trace-log-max=N`: log every entry as `pc from ra a0 a1 a2 a3` in hex (default limit 1000000 entries).
+
+- `--trace-session=DIR` (with `--trace-funcs`, headless and SDL): writes every entry to `DIR/trace-NN.bin.zst` (NN counts game boots in the same DIR) and the per function counts to `counts-NN.tsv` when the game stops. Lines appended to `DIR/tags.in` (`wall_time<TAB>text`) are read about every 6 vblanks and recorded as tag records, listed with their emulated time in `tags-NN.tsv`.
+
+Session file: zstd stream, 16 byte header (`P2FTRC01`, u32 record size 24, u32 version 1), then little endian records `u64 time_us, u32 func, u32 from, u32 ra, u32 count`. time_us is emulated time. count > 1 means that many identical entries in a row. func = 0 is a tag, with the tag id in from.
 
 An entry is a jump, branch or call that reaches a listed start. Straight-line fallthrough from the previous function is not counted. Caller addresses are unreliable for thread entries and HLE callbacks. Code: Core/MIPS/MIPSFuncTrace.cpp.
 

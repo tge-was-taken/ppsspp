@@ -253,10 +253,11 @@ static const CommandLineParam g_autoParams[] = {
 	{POFF(screenshotFilenameDiff), CmdParamType::String, "screenshot-diff", '\0', "Save a visual comparison image to FILE when comparing screenshots", CmdLineMode::Headless},
 	{POFF(screenshotSaveKeepAlpha), CmdParamType::Bool, "screenshot-keep-alpha", '\0', "Preserve the alpha channel when saving PNG screenshots (default: alpha is forced to 255)", CmdLineMode::Headless},
 	{POFF(dumpAudioFilename), CmdParamType::String, "dump-audio", '\0', "Record the mixed audio output to a WAV file", CmdLineMode::Headless},
-	{POFF(traceFuncs), CmdParamType::String, "trace-funcs", '\0', "Count entries into the functions in FILE (one hex start address per line); runs the interpreter", CmdLineMode::Headless},
+	{POFF(traceFuncs), CmdParamType::String, "trace-funcs", '\0', "Count entries into the functions in FILE (one hex start address per line); runs the interpreter", CmdLineMode::Both},
 	{POFF(traceOut), CmdParamType::String, "trace-out", '\0', "Write per-function trace counts, callers and arguments to FILE at exit (TSV)", CmdLineMode::Headless},
 	{POFF(traceLog), CmdParamType::String, "trace-log", '\0', "Also log each traced entry in order to FILE: pc from ra a0 a1 a2 a3", CmdLineMode::Headless},
 	{POFF(traceLogMax), CmdParamType::Int, "trace-log-max", '\0', "Stop --trace-log after N entries (default 1000000)", CmdLineMode::Headless},
+	{POFF(traceSession), CmdParamType::String, "trace-session", '\0', "With --trace-funcs, write every entry with its emulated time and the tags appended to DIR/tags.in to DIR (zstd)", CmdLineMode::Both},
 	{POFF(vectorsFuncs), CmdParamType::String, "vectors-funcs", '\0', "Record call vectors (inputs, memory read, outputs, memory written) of the functions in FILE (hex start address and name per line); runs the interpreter", CmdLineMode::Headless},
 	{POFF(vectorsOut), CmdParamType::String, "vectors-out", '\0', "Write --vectors-funcs vectors to FILE (JSON Lines)", CmdLineMode::Headless},
 	{POFF(vectorsMaxPerFunc), CmdParamType::Int, "vectors-max-per-func", '\0', "Keep at most N vectors with distinct inputs per function (default 16)", CmdLineMode::Headless},
@@ -661,6 +662,13 @@ void CommandLineOptions::ApplyToConfig() const {
 	if (gpuBackend.has_value()) {
 		g_Config.iGPUBackend = (int)gpuBackend.value();
 		g_Config.DoNotSaveSetting(&g_Config.iGPUBackend);
+	}
+	if (traceFuncs.has_value() && mode == CmdLineMode::Application) {
+		g_Config.sTraceFuncs = traceFuncs.value();
+		g_Config.sTraceSession = traceSession.value_or("");
+		// Settings changes reapply iCpuCore to the running game, so it must stay on the interpreter too.
+		g_Config.iCpuCore = (int)CPUCore::INTERPRETER;
+		g_Config.DoNotSaveSetting(&g_Config.iCpuCore);
 	}
 	if (cpuCore.has_value()) {
 		g_Config.iCpuCore = (int)cpuCore.value();

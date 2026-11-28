@@ -1583,7 +1583,8 @@ int main(int argc, const char* argv[]) {
 		// Only the interpreter run loops check for traced functions.
 		cpuCore = CPUCore::INTERPRETER;
 		const Path logPath(cmdLineOptions.traceLog.value_or(""));
-		if (!FuncTrace_Init(Path(cmdLineOptions.traceFuncs.value()), logPath, cmdLineOptions.traceLogMax.value_or(1000000))) {
+		const Path sessionDir(cmdLineOptions.traceSession.value_or(""));
+		if (!FuncTrace_Init(Path(cmdLineOptions.traceFuncs.value()), logPath, cmdLineOptions.traceLogMax.value_or(1000000), sessionDir)) {
 			fprintf(stderr, "Can't load --trace-funcs %s\n", cmdLineOptions.traceFuncs.value().c_str());
 			return 1;
 		}

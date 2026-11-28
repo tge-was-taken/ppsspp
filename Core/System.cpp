@@ -83,6 +83,7 @@
 #include "GPU/GPUCommon.h"
 #include "GPU/Debugger/Playback.h"
 #include "GPU/Debugger/RecordFormat.h"
+#include "Core/MIPS/MIPSFuncTrace.h"
 #include "UI/DiscordIntegration.h"
 
 enum CPUThreadState {
@@ -618,6 +619,10 @@ static bool CPU_Init(FileLoader *fileLoader, IdentifiedFileType type, std::strin
 	LoadSymbolsIfSupported();
 	LoadGameSymbolsIfEnabled();
 
+	// Only the interpreter run loops check for traced functions.
+	if (FuncTrace_StartFromConfig())
+		g_CoreParameter.cpuCore = CPUCore::INTERPRETER;
+
 	currentMIPS = &mipsr4k;
 	mipsr4k.Reset();
 
@@ -761,6 +766,7 @@ void CPU_Shutdown(bool success) {
 	UninstallExceptionHandler();
 
 	GPURecord::Replay_Unload();
+	FuncTrace_StopFromConfig();
 
 	if (g_Config.bAutoSaveSymbolMap && success) {
 		SaveSymbolMapIfSupported();
