@@ -86,6 +86,7 @@
 #include "Common/Log.h"
 #include "Common/Log/LogManager.h"
 #include "Core/MIPS/MIPSFuncTrace.h"
+#include "Core/MIPS/MIPSPoke.h"
 
 #include "Compare.h"
 #if defined(_WIN32)
@@ -640,6 +641,8 @@ struct AutoTestOptions {
 	std::vector<std::pair<double, Path>> screenshotsAt;
 	std::vector<std::pair<double, Path>> dumpsAt;
 	std::vector<std::pair<double, Path>> statesAt;
+	// --poke, in emulated seconds. Applied ones are removed.
+	std::vector<std::pair<double, MemPoke>> pokesAt;
 };
 
 // Ends a frame of the draw context the way the app does, presenting it. Unpresented frames never
@@ -761,6 +764,7 @@ static bool RunAutoTest(GraphicsContext *graphicsContext, CoreParameter &corePar
 	std::vector<std::pair<double, Path>> screenshotsAt = opt.screenshotsAt;
 	std::vector<std::pair<double, Path>> dumpsAt = opt.dumpsAt;
 	std::vector<std::pair<double, Path>> statesAt = opt.statesAt;
+	std::vector<std::pair<double, MemPoke>> pokesAt = opt.pokesAt;
 	// Hold the game until a --state has been applied. Otherwise it keeps booting while the state is
 	// read, which on a slow host can reach a different point (even a crash) before the state lands.
 	while (g_stateLoadPending && time_now_d() < wallDeadline) {
@@ -860,6 +864,16 @@ static bool RunAutoTest(GraphicsContext *graphicsContext, CoreParameter &corePar
 				});
 				state.second.clear();
 				break;
+			}
+		}
+
+		for (auto it = pokesAt.begin(); it != pokesAt.end();) {
+			if (emulatedElapsed >= it->first && !g_stateLoadPending) {
+				if (MemPoke_Apply(it->second))
+					fprintf(stderr, "poke %08x = %x (%u bytes) at %.2f s\n", it->second.addr, it->second.value, it->second.width, emulatedElapsed);
+				it = pokesAt.erase(it);
+			} else {
+				++it;
 			}
 		}
 
@@ -1264,6 +1278,20 @@ int main(int argc, const char* argv[]) {
 			testOptions.presses.push_back(press);
 		}
 	}
+	if (cmdLineOptions.pokeAt.has_value()) {
+		std::vector<std::string> items;
+		SplitString(cmdLineOptions.pokeAt.value(), ',', items);
+		for (const std::string &item : items) {
+			std::vector<std::string> parts;
+			SplitString(item, ':', parts);
+			MemPoke poke;
+			if (!MemPoke_Parse(parts, 1, &poke)) {
+				fprintf(stderr, "Bad --poke item %s\n", item.c_str());
+				return 1;
+			}
+			testOptions.pokesAt.emplace_back(atof(parts[0].c_str()), poke);
+		}
+	}
 	if (cmdLineOptions.screenshotAt.has_value()) {
 		std::vector<std::string> items;
 		SplitString(cmdLineOptions.screenshotAt.value(), ',', items);
@@ -1547,6 +1575,26 @@ int main(int argc, const char* argv[]) {
 			fprintf(stderr, "Can't load --trace-funcs %s\n", cmdLineOptions.traceFuncs.value().c_str());
 			return 1;
 		}
+	}
+
+	if (cmdLineOptions.pokeAtPC.has_value()) {
+		// Only the interpreter run loops check the PC.
+		cpuCore = CPUCore::INTERPRETER;
+		std::vector<PCPoke> pokes;
+		std::vector<std::string> items;
+		SplitString(cmdLineOptions.pokeAtPC.value(), ',', items);
+		for (const std::string &item : items) {
+			std::vector<std::string> parts;
+			SplitString(item, ':', parts);
+			PCPoke poke;
+			if (parts.empty() || !MemPoke_Parse(parts, 1, &poke.poke)) {
+				fprintf(stderr, "Bad --poke-at-pc item %s\n", item.c_str());
+				return 1;
+			}
+			poke.pc = (u32)strtoul(parts[0].c_str(), nullptr, 0);
+			pokes.push_back(poke);
+		}
+		PCPoke_Init(pokes);
 	}
 
 	GPUCore gpuCore = GPUCORE_SOFTWARE;
@@ -1932,6 +1980,7 @@ int main(int argc, const char* argv[]) {
 		retval = 1;
 	}
 	FuncTrace_Shutdown();
+	PCPoke_Shutdown();
 
 	ShutdownInstanceSync();
 	graphicsContext->ShutdownAPI();

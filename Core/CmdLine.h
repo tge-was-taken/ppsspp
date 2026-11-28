@@ -241,6 +241,8 @@ struct CommandLineOptions {
 	std::optional<std::string> traceLog;
 	std::optional<int> traceLogMax;
 	std::optional<std::string> pressScript;
+	std::optional<std::string> pokeAt;
+	std::optional<std::string> pokeAtPC;
 	std::optional<std::string> screenshotAt;
 	std::optional<std::string> saveStateAt;
 	std::optional<std::string> recordDumpAt;

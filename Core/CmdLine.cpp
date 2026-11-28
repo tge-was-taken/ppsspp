@@ -258,6 +258,8 @@ static const CommandLineParam g_autoParams[] = {
 	{POFF(traceLog), CmdParamType::String, "trace-log", '\0', "Also log each traced entry in order to FILE: pc from ra a0 a1 a2 a3", CmdLineMode::Headless},
 	{POFF(traceLogMax), CmdParamType::Int, "trace-log-max", '\0', "Stop --trace-log after N entries (default 1000000)", CmdLineMode::Headless},
 	{POFF(pressScript), CmdParamType::String, "press", '\0', "Hold buttons at emulated times: SECONDS:MASK[:DURATION],...", CmdLineMode::Headless},
+	{POFF(pokeAt), CmdParamType::String, "poke", '\0', "Write memory at emulated times: SECONDS:ADDR:VALUE[:WIDTH],... (WIDTH 1, 2 or 4 bytes, default 4)", CmdLineMode::Headless},
+	{POFF(pokeAtPC), CmdParamType::String, "poke-at-pc", '\0', "Write memory when the interpreter first reaches PC: PC:ADDR:VALUE[:WIDTH],...; runs the interpreter", CmdLineMode::Headless},
 	{POFF(screenshotAt), CmdParamType::String, "screenshot-at", '\0', "Save screenshots at emulated times: SECONDS:FILE,...", CmdLineMode::Headless},
 	{POFF(recordDumpAt), CmdParamType::String, "record-dump-at", '\0', "Record a GE frame dump of the next frame after emulated times: SECONDS:FILE,...", CmdLineMode::Headless},
 	{POFF(timeoutWall), CmdParamType::Double, "timeout-wall", '\0', "Stop the run after this many real seconds", CmdLineMode::Headless},

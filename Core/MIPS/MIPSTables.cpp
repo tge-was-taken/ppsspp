@@ -37,6 +37,7 @@
 #include "Core/Reporting.h"
 #include "Core/Debugger/Breakpoints.h"
 #include "Core/MIPS/MIPSFuncTrace.h"
+#include "Core/MIPS/MIPSPoke.h"
 
 #include "JitCommon/JitCommon.h"
 
@@ -1276,6 +1277,7 @@ static void RunUntilDowncountZeroFast(MIPSState *mips) {
 				return;
 			}
 			FuncTrace_CheckPC(mips, pc);
+			PCPoke_CheckPC(pc);
 			const MIPSOpcode op = ReadExecutedOp(*mips->space, pc);
 
 			const bool wasInDelaySlot = mips->inDelaySlot;
@@ -1417,6 +1419,7 @@ static void RunUntilDowncountZeroWithChecks(MIPSState *mips, u64 globalTicks) {
 				return;
 			}
 			FuncTrace_CheckPC(mips, pc);
+			PCPoke_CheckPC(pc);
 			const MIPSOpcode op = ReadExecutedOp(*mips->space, mips->pc);
 			// Replacements are processed here, intentionally.
 			const MIPSInstruction *instr = MIPSGetInstruction(op);
