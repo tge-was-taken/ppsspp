@@ -35,6 +35,7 @@
 #include "Core/MIPS/MIPS.h"
 #include "Common/StringUtils.h"
 #include "Core/Debugger/SymbolMap.h"
+#include "Core/MIPS/MIPSFuncVectors.h"
 
 class MemSlabMap {
 public:
@@ -533,6 +534,8 @@ void NotifyMemInfoPC(MemBlockFlags flags, uint32_t start, uint32_t size, uint32_
 	if (size == 0) {
 		return;
 	}
+	if ((flags & MemBlockFlags::READ) || (flags & MemBlockFlags::WRITE))
+		FuncVectors_CheckHLEAccess(start, size, flags & MemBlockFlags::WRITE);
 	// Clear the uncached and kernel bits.
 	start = NormalizeAddress(start);
 
@@ -590,6 +593,8 @@ void NotifyMemInfo(MemBlockFlags flags, uint32_t start, uint32_t size, const cha
 void NotifyMemInfoCopy(uint32_t destPtr, uint32_t srcPtr, uint32_t size, const char *prefix, size_t prefixLen) {
 	if (size == 0)
 		return;
+	FuncVectors_CheckHLEAccess(srcPtr, size, false);
+	FuncVectors_CheckHLEAccess(destPtr, size, true);
 
 	bool needsFlush = false;
 	if (g_breakpoints.HasMemChecks()) {

@@ -86,6 +86,7 @@
 #include "Common/Log.h"
 #include "Common/Log/LogManager.h"
 #include "Core/MIPS/MIPSFuncTrace.h"
+#include "Core/MIPS/MIPSFuncVectors.h"
 #include "Core/MIPS/MIPSPoke.h"
 
 #include "Compare.h"
@@ -123,6 +124,7 @@ static bool g_forwardHostOutput = true;
 // Set from the savestate callback on the emu thread, read after it has been joined.
 static bool g_stateLoadFailed = false;
 static bool g_stateLoadPending = false;
+static bool g_replayFailed = false;
 // Set by --save-state. Saving needs the game to actually be running, so it happens from the run
 // loop rather than up front like a load does.
 static std::string g_stateToSave;
@@ -614,6 +616,11 @@ static bool BootTargetIsHomebrewExecutable(const std::string &filename) {
 }
 
 struct AutoTestOptions {
+	// --replay-vectors: run these instead of the game.
+	Path replayVectors;
+	std::string replayObject;
+	u32 replayLoadAddr;
+	u32 replayFunc;
 	// Both in effect at once; whichever is reached first ends the run. Infinity means "no limit".
 	double timeoutWall;
 	double timeoutEmulated;
@@ -774,6 +781,11 @@ static bool RunAutoTest(GraphicsContext *graphicsContext, CoreParameter &corePar
 		}
 	}
 	coreState = coreParameter.startBreak ? CORE_STEPPING_CPU : CORE_RUNNING_CPU;
+	if (!opt.replayVectors.empty()) {
+		passed = FuncVectors_Replay(opt.replayVectors, opt.replayObject, opt.replayLoadAddr, opt.replayFunc);
+		g_replayFailed = !passed;
+		coreState = CORE_POWERDOWN;
+	}
 
 	// The XMB starting a game, or a game going back to it: boot that, the way the app does, and keep
 	// going on the same clocks. False if nothing asked for it, or the boot failed.
@@ -1577,6 +1589,34 @@ int main(int argc, const char* argv[]) {
 		}
 	}
 
+	if (cmdLineOptions.vectorsFuncs.has_value()) {
+		cpuCore = CPUCore::INTERPRETER;
+		if (!cmdLineOptions.vectorsOut.has_value()) {
+			fprintf(stderr, "--vectors-funcs needs --vectors-out\n");
+			return 1;
+		}
+		const int maxPerFunc = cmdLineOptions.vectorsMaxPerFunc.value_or(16);
+		if (!FuncVectors_Init(Path(cmdLineOptions.vectorsFuncs.value()), Path(cmdLineOptions.vectorsOut.value()), (u32)std::max(maxPerFunc, 1), cmdLineOptions.vectorsIncludeStack.value_or(false))) {
+			fprintf(stderr, "Can't start --vectors-funcs %s\n", cmdLineOptions.vectorsFuncs.value().c_str());
+			return 1;
+		}
+	}
+	if (cmdLineOptions.replayVectors.has_value()) {
+		cpuCore = CPUCore::INTERPRETER;
+		testOptions.replayVectors = Path(cmdLineOptions.replayVectors.value());
+		if (cmdLineOptions.replayObject.has_value()) {
+			const std::string &arg = cmdLineOptions.replayObject.value();
+			const size_t colon = arg.rfind(':');
+			if (colon == std::string::npos) {
+				fprintf(stderr, "--replay-object needs FILE:ADDR\n");
+				return 1;
+			}
+			testOptions.replayObject = arg.substr(0, colon);
+			testOptions.replayLoadAddr = (u32)strtoul(arg.c_str() + colon + 1, nullptr, 16);
+		}
+		testOptions.replayFunc = (u32)strtoul(cmdLineOptions.replayFunc.value_or("0").c_str(), nullptr, 16);
+	}
+
 	if (cmdLineOptions.pokeAtPC.has_value()) {
 		// Only the interpreter run loops check the PC.
 		cpuCore = CPUCore::INTERPRETER;
@@ -1980,6 +2020,9 @@ int main(int argc, const char* argv[]) {
 		retval = 1;
 	}
 	FuncTrace_Shutdown();
+	FuncVectors_Shutdown();
+	if (g_replayFailed)
+		retval = 1;
 	PCPoke_Shutdown();
 
 	ShutdownInstanceSync();

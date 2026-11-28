@@ -40,6 +40,7 @@
 #include "Core/CoreTiming.h"
 #include "Core/MemMapHelpers.h"
 #include "Core/MIPS/JitCommon/JitCommon.h"
+#include "Core/MIPS/MIPSFuncVectors.h"
 #include "Core/Reporting.h"
 
 #include "Core/HLE/sceAudio.h"
@@ -660,6 +661,7 @@ inline void __SetCurrentThread(PSPThread *thread, SceUID threadID, const char *n
 	currentThread = threadID;
 	currentThreadPtr = thread;
 	hleCurrentThreadName = name;
+	FuncVectors_CheckThreadSwitch((u32)threadID);
 }
 
 void __KernelForgetCurrentThread() {

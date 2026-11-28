@@ -240,6 +240,14 @@ struct CommandLineOptions {
 	std::optional<std::string> traceOut;
 	std::optional<std::string> traceLog;
 	std::optional<int> traceLogMax;
+	// Headless: record per-call input and output state of the functions in vectorsFuncs (forces the interpreter).
+	std::optional<std::string> vectorsFuncs;
+	std::optional<std::string> vectorsOut;
+	std::optional<int> vectorsMaxPerFunc;
+	std::optional<bool> vectorsIncludeStack;
+	std::optional<std::string> replayVectors;
+	std::optional<std::string> replayObject;
+	std::optional<std::string> replayFunc;
 	std::optional<std::string> pressScript;
 	std::optional<std::string> pokeAt;
 	std::optional<std::string> pokeAtPC;

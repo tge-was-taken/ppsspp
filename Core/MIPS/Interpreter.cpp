@@ -38,6 +38,7 @@
 #include "Core/HLE/ReplaceTables.h"
 #include "Core/HLE/sceKernelInterrupt.h"
 #include "Core/HW/MMIO.h"
+#include "Core/MIPS/MIPSFuncVectors.h"
 
 #define R(i) (mips->r[i])
 #define F(i) (mips->f[i])
@@ -420,6 +421,7 @@ namespace MIPSInt {
 		switch (op >> 26) {
 		case 48: // ll
 			if (rt != 0) {
+				FuncVectors_CheckMemOp(mips, op.encoding, addr);
 				if (!mips->space->IsValid4AlignedAddress(addr)) {
 					if (Memory::IsMMIOAccess(addr)) {
 						R(rt) = ReadMMIO(mips, addr, 4);
@@ -435,6 +437,7 @@ namespace MIPSInt {
 			break;
 		case 56: // sc
 			if (mips->llBit) {
+				FuncVectors_CheckMemOp(mips, op.encoding, addr);
 				if (!mips->space->IsValid4AlignedAddress(addr)) {
 					if (Memory::IsMMIOAccess(addr))
 						WriteMMIO(mips, addr, 4, R(rt));
@@ -508,6 +511,7 @@ namespace MIPSInt {
 			PC += 4;
 			return;
 		}
+		FuncVectors_CheckMemOp(mips, op.encoding, addr);
 
 		switch (op >> 26) {
 		case 32:
@@ -689,6 +693,7 @@ namespace MIPSInt {
 		int ft = _FT;
 		int rs = _RS;
 		u32 addr = R(rs) + offset;
+		FuncVectors_CheckMemOp(mips, op.encoding, addr);
 
 		switch (op >> 26) {
 		case 49:

@@ -48,6 +48,7 @@
 #include "Core/FileSystems/MetaFileSystem.h"
 #include "Core/HDRemaster.h"
 #include "Core/HLE/HLE.h"
+#include "Core/MIPS/MIPSFuncVectors.h"
 
 #if PPSSPP_PLATFORM(SWITCH)
 // Defined in Misc.cpp
@@ -1245,12 +1246,17 @@ void CallSyscallWithPC(MIPSState *mips, MIPSOpcode op, u32 pc) {
 	PROFILE_LABEL(info->name);
 
 	if (info->func) {
+		const bool capturing = g_funcVecCapturing;
+		if (capturing)
+			FuncVectors_RecordSyscall(mips, moduleDB[(op >> 18) & 0xFF].name, info);
 		if (op == g_idleOp)
 			info->func(mips);
 		else if (info->flags != 0)
 			CallSyscallWithFlags(mips, info);
 		else
 			CallSyscallWithoutFlags(mips, info);
+		if (capturing)
+			FuncVectors_RecordSyscallReturn(mips);
 	} else {
 		// We haven't incremented the stack yet.
 		RETURN(SCE_KERNEL_ERROR_LIBRARY_NOT_YET_LINKED);

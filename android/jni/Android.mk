@@ -583,6 +583,7 @@ EXEC_AND_LIB_FILES := \
   $(SRC)/Core/MIPS/MIPSCodeUtils.cpp.arm \
   $(SRC)/Core/MIPS/MIPSDebugInterface.cpp \
   $(SRC)/Core/MIPS/MIPSFuncTrace.cpp \
+  $(SRC)/Core/MIPS/MIPSFuncVectors.cpp \
   $(SRC)/Core/MIPS/MIPSPoke.cpp \
   $(SRC)/Core/MIPS/MIPSTracer.cpp \
   $(SRC)/Core/MIPS/MeCore.cpp \

@@ -34,6 +34,7 @@
 #include "Core/MIPS/MIPS.h"
 #include "Core/MIPS/Interpreter.h"
 #include "Core/MIPS/InterpreterVFPU.h"
+#include "Core/MIPS/MIPSFuncVectors.h"
 #include "Core/MIPS/MIPSTables.h"
 #include "Core/MIPS/MIPSVFPUUtils.h"
 
@@ -248,6 +249,7 @@ namespace MIPSInt
 		u32 addr = R(rs) + imm;
 		float *f;
 		const float *cf;
+		FuncVectors_CheckMemOp(mips, op.encoding, addr);
 
 		switch (op >> 26) {
 		case 53: //lvl.q/lvr.q
@@ -1741,6 +1743,7 @@ namespace MIPSInt
 		int vt = ((op >> 16) & 0x1f) | ((op & 3) << 5);
 		int rs = _RS;
 		u32 addr = R(rs) + imm;
+		FuncVectors_CheckMemOp(mips, op.encoding, addr);
 
 		switch (op >> 26)
 		{

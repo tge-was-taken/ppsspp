@@ -129,6 +129,9 @@
     <ClCompile Include="MIPS\MIPSFuncTrace.cpp">
       <Filter>MIPS</Filter>
     </ClCompile>
+    <ClCompile Include="MIPS\MIPSFuncVectors.cpp">
+      <Filter>MIPS</Filter>
+    </ClCompile>
     <ClCompile Include="MIPS\MIPSPoke.cpp">
       <Filter>MIPS</Filter>
     </ClCompile>
@@ -1462,6 +1465,9 @@
       <Filter>MIPS</Filter>
     </ClInclude>
     <ClInclude Include="MIPS\MIPSFuncTrace.h">
+      <Filter>MIPS</Filter>
+    </ClInclude>
+    <ClInclude Include="MIPS\MIPSFuncVectors.h">
       <Filter>MIPS</Filter>
     </ClInclude>
     <ClInclude Include="MIPS\MIPSPoke.h">
